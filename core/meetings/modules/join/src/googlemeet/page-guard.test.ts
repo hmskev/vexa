@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { googleMeetPageFailure } from "./page-guard";
+const meeting = "https://meet.google.com/abc-defg-hij?hl=en";
+assert.equal(googleMeetPageFailure(meeting), null);
+assert.match(googleMeetPageFailure(meeting, "ConnectError: statusCode = 403 The caller does not have permission")!, /403/);
+assert.match(googleMeetPageFailure("https://workspace.google.com/products/meet/")!, /left the meeting/);
+assert.match(googleMeetPageFailure("https://meet.google.com/landing")!, /left the meeting/);
+assert.match(googleMeetPageFailure("https://accounts.google.com/signin?secret=not-for-logs")!, /left the meeting/);
+assert.ok(!googleMeetPageFailure("https://accounts.google.com/signin?secret=not-for-logs")!.includes("secret"));
+assert.equal(googleMeetPageFailure(meeting, "WebGPU context unavailable"), null);
+assert.match(googleMeetPageFailure("not a URL")!, /invalid/);
+console.log("PASS: 8 Google Meet rejection/redirect guard assertions");

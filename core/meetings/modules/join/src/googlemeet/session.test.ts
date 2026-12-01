@@ -45,6 +45,8 @@ function mockPage(visible: string[]) {
   });
   const page: any = {
     clicks,
+    on: () => {},
+    off: () => {},
     goto: async () => {},
     bringToFront: async () => {},
     screenshot: async () => {},
@@ -94,6 +96,24 @@ function check(name: string, ok: boolean, detail = '') {
 }
 
 (async () => {
+  console.log('\n=== Startup rejection / redirect never clicks unrelated inputs ===');
+  {
+    const page = mockPage(CTA_ENGLISH);
+    page.url = () => 'https://workspace.google.com/products/meet/';
+    const err = await join(page).then(() => null, (e: unknown) => e);
+    check('marketing redirect fails closed before any click', err instanceof Error && /left the meeting/.test(err.message) && page.clicks.length === 0);
+  }
+  {
+    const page = mockPage(CTA_ENGLISH);
+    let listener: ((error: Error) => void) | undefined;
+    let removed = false;
+    page.on = (_event: string, fn: (error: Error) => void) => { listener = fn; };
+    page.off = () => { removed = true; };
+    page.goto = async () => { listener?.(new Error('ConnectError: The caller does not have permission')); };
+    const err = await join(page).then(() => null, (e: unknown) => e);
+    check('Google permission failure is explicit and never clicks', err instanceof Error && /403/.test(err.message) && page.clicks.length === 0);
+    check('startup listener is removed on failure', removed);
+  }
   console.log('\n=== #756 — auth guard pinned in joinGoogleMeeting itself ===');
 
   // 1. Signed-out ENGLISH guest lobby → typed refusal, no click.
