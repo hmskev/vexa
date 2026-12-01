@@ -16,7 +16,7 @@
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, chmodSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
-import { syncBrowserDataToS3, syncBrowserDataFromS3, SessionSyncError, type S3Config } from './session-store';
+import { getS3Env, syncBrowserDataToS3, syncBrowserDataFromS3, SessionSyncError, type S3Config } from './session-store';
 
 const fails: string[] = [];
 const check = (cond: boolean, msg: string) => { if (!cond) fails.push(msg); };
@@ -44,6 +44,20 @@ const config: S3Config = {
   s3AccessKey: 'k',
   s3SecretKey: 's',
 };
+
+// Explicit session credentials never need EC2 metadata or region discovery.
+const oldRegion = process.env.AWS_DEFAULT_REGION;
+const oldAwsRegion = process.env.AWS_REGION;
+delete process.env.AWS_DEFAULT_REGION;
+delete process.env.AWS_REGION;
+check(getS3Env(config).AWS_DEFAULT_REGION === 'us-east-1', 'self-hosted region defaults deterministically');
+check(getS3Env(config).AWS_EC2_METADATA_DISABLED === 'true', 'explicit session credentials disable metadata discovery');
+process.env.AWS_REGION = 'eu-west-1';
+check(getS3Env(config).AWS_DEFAULT_REGION === 'eu-west-1', 'AWS_REGION is respected');
+process.env.AWS_DEFAULT_REGION = 'us-west-2';
+check(getS3Env(config).AWS_DEFAULT_REGION === 'us-west-2', 'explicit default region is respected');
+if (oldRegion === undefined) delete process.env.AWS_DEFAULT_REGION; else process.env.AWS_DEFAULT_REGION = oldRegion;
+if (oldAwsRegion === undefined) delete process.env.AWS_REGION; else process.env.AWS_REGION = oldAwsRegion;
 
 // A live-looking profile dir with an auth-essential subset present.
 const liveDir = mkdtempSync(join(tmpdir(), 'browser-data-'));
