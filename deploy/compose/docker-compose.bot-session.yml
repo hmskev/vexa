@@ -1,0 +1,12 @@
+# Add after the base Compose file. Keep the secret file OUTSIDE the checkout.
+# Enable VEXA_BOT_AUTHENTICATED=true only after a Google login has been saved
+# and a fresh bot browser has successfully restored and validated that login.
+services:
+  meeting-api:
+    env_file:
+      - ${VEXA_BOT_SESSION_ENV_FILE:?Set VEXA_BOT_SESSION_ENV_FILE to the protected session configuration}
+    environment:
+      BOT_AUTHENTICATED: ${VEXA_BOT_AUTHENTICATED:-false}
+      RECORDING_ENABLED: "false"
+      TRANSCRIBE_ENABLED: "true"
+      DEFAULT_BOT_NAME: vexa@havenmediasolutions.com
