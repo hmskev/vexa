@@ -15,6 +15,7 @@ console.log("\n=== 1. Default pin: en-US ===");
   delete process.env.BOT_UI_LOCALE;
   assert(resolveBotUiLocale() === "en-US", "resolveBotUiLocale() defaults to en-US when the knob is unset");
   const args = getJoinBrowserArgs();
+  assert(!args.includes("--incognito"), "real bot launch preserves restored Google cookies; guest isolation uses separate ephemeral profile directories");
   assert(args.includes("--lang=en-US"), "getJoinBrowserArgs() carries --lang=en-US by default");
   assert(args.includes("--accept-lang=en-US,en"), "getJoinBrowserArgs() carries --accept-lang=en-US,en by default");
 }
