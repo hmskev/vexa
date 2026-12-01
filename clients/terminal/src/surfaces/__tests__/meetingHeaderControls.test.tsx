@@ -32,6 +32,14 @@ describe("meetingHeaderState — pure (row, connected) → header", () => {
     expect(meetingHeaderState(row("completed"), true)).toBe("recap");
     expect(meetingHeaderState(row("completed"), false)).toBe("recap");
   });
+  it.each(["requested", "joining", "awaiting_admission", "needs_help", "stopping"])("%s is pending even in the coarse live bucket", (status) => {
+    expect(meetingHeaderState(row(status, "live"), true)).toBe("pending");
+    expect(meetingHeaderState(row(status, "live"), false)).toBe("reconnecting");
+  });
+  it("failed is shown as failed, never Live or Recap", () => {
+    expect(meetingHeaderState(row("failed", "live"), true)).toBe("failed");
+    expect(meetingHeaderState(row("failed"), false)).toBe("failed");
+  });
   it("unresolved row → connecting", () => expect(meetingHeaderState(undefined, true)).toBe("connecting"));
 });
 

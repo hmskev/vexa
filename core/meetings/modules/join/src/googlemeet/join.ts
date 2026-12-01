@@ -14,6 +14,13 @@ import {
 import { HumanizedInteractor, MOCAP_LIBRARY } from "./humanized";
 import { AdmissionError } from "../shared/admission";
 import { resolveBotUiLocale } from "../browser-args";
+import { googleMeetPageFailure } from "./page-guard";
+
+const startupFailures = new WeakMap<Page, string>();
+function assertGoogleMeetingPage(page: Page): void {
+  const failure = googleMeetPageFailure(page.url(), startupFailures.get(page));
+  if (failure) throw new AdmissionError("join_failure", failure);
+}
 
 /** Thrown when authenticated mode detects a signed-out browser profile. Extends AdmissionError so
  *  the JoinDriver's single `instanceof` catch maps the typed `auth_session_missing` outcome to a
@@ -222,6 +229,7 @@ export async function waitForAnySelector(
 ): Promise<{ handle: ElementHandle<Element>; selector: string }> {
   const started = Date.now();
   do {
+    assertGoogleMeetingPage(page);
     const hit = await firstVisibleSelector(page, selectors);
     if (hit) {
       log(`Located ${label} via selector: ${hit.selector}`);
@@ -265,6 +273,7 @@ export async function waitForLobbyCta(
   // no text-labelled button", never "the scan never got to look".
   let lastLabels: string[] | null = null;
   do {
+    assertGoogleMeetingPage(page);
     const hit = await firstVisibleSelector(page, selectors);
     if (hit) {
       log(`Located ${label} via selector: ${hit.selector}`);
@@ -316,8 +325,17 @@ export async function joinGoogleMeeting(
   botName: string,
   botConfig: BotConfig
 ): Promise<void> {
+  const onPageError = (error: Error) => {
+    if (/The caller does not have permission/i.test(error.message)) {
+      startupFailures.set(page, "The caller does not have permission");
+    }
+  };
+  startupFailures.delete(page);
+  page.on("pageerror", onPageError);
+  try {
   const navUrl = withPinnedMeetLocale(meetingUrl, resolveBotUiLocale());
   await page.goto(navUrl, { waitUntil: "domcontentloaded" });
+  assertGoogleMeetingPage(page);
   await page.bringToFront();
 
   // Take screenshot after navigation
@@ -359,6 +377,7 @@ export async function joinGoogleMeeting(
   // Click a resolved element handle via humanized motion, falling back to a
   // synthetic handle click if humanized interaction is off or errors.
   const clickHandle = async (handle: ElementHandle<Element>, label: string): Promise<void> => {
+    assertGoogleMeetingPage(page);
     if (humanizer) {
       try {
         await humanizer.navigateAndClick(page, handle);
@@ -489,5 +508,9 @@ export async function joinGoogleMeeting(
 
     await page.screenshot({ path: '/app/storage/screenshots/bot-checkpoint-0-after-ask-to-join.png', fullPage: true });
     log("📸 Screenshot taken: After clicking 'Ask to join'");
+  }
+  } finally {
+    page.off("pageerror", onPageError);
+    startupFailures.delete(page);
   }
 }
