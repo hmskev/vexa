@@ -137,11 +137,15 @@ function describeAwsFailure(err: any): string {
   return `aws exited with ${String(status ?? 'unknown')}: ${String(err?.message ?? err)}`;
 }
 
-function getS3Env(config: S3Config): Record<string, string> {
+export function getS3Env(config: S3Config): Record<string, string> {
   return {
     ...process.env as Record<string, string>,
     AWS_ACCESS_KEY_ID: config.s3AccessKey || '',
     AWS_SECRET_ACCESS_KEY: config.s3SecretKey || '',
+    // Credentials are explicit. Never probe EC2 metadata from a self-hosted bot.
+    // With no region configured, AWS CLI discovery can exceed each 10s save timeout.
+    AWS_DEFAULT_REGION: process.env.AWS_DEFAULT_REGION || process.env.AWS_REGION || 'us-east-1',
+    AWS_EC2_METADATA_DISABLED: 'true',
   };
 }
 

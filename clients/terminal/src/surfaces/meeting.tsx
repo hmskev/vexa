@@ -862,8 +862,12 @@ export function BotControls({ m, connected = true }: { m: MeetingMock; connected
 /** Header state as a pure function of (row, WS-connected) — the badge and the bot controls both
  *  derive from it, so a stale-live snapshot can never present as Live while the authoritative
  *  `meeting.status` stream is down (issue #674). Exported for the behavioral test. */
-export function meetingHeaderState(m: MeetingMock | undefined, connected: boolean): "live" | "reconnecting" | "recap" | "connecting" {
+export function meetingHeaderState(m: MeetingMock | undefined, connected: boolean): "live" | "reconnecting" | "recap" | "connecting" | "pending" | "failed" {
   if (!m) return "connecting";
+  if (m.live_status === "failed") return "failed";
+  if (m.live_status && ["requested", "joining", "awaiting_admission", "needs_help", "stopping"].includes(m.live_status)) {
+    return connected ? "pending" : "reconnecting";
+  }
   if (m.status !== "live") return "recap";
   return connected ? "live" : "reconnecting";
 }
@@ -933,7 +937,9 @@ function MeetingTab({ params }: TabProps) {
       <header style={{ flex: "none", marginBottom: 16, padding: `0 ${MEETING_CANVAS_CONTENT_INSET}px`, boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 13, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
-            {header === "live"
+            {header === "pending" || header === "failed"
+              ? <span style={{ color: header === "failed" ? "var(--danger)" : "var(--accent)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", flex: "none" }}>{badgeFor(m?.live_status).label}</span>
+              : header === "live"
               ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--green)", fontWeight: 600, letterSpacing: ".04em", fontSize: 11, textTransform: "uppercase", flex: "none" }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--green)", boxShadow: "0 0 0 3px var(--greenbg)" }} />Live</span>
               : header === "reconnecting"
                 ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--accent)", fontWeight: 600, letterSpacing: ".04em", fontSize: 11, textTransform: "uppercase", flex: "none" }} title="Live connection lost — the last known state may be stale"><span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--accent)", boxShadow: "0 0 0 3px var(--accentbg)" }} />Reconnecting…</span>

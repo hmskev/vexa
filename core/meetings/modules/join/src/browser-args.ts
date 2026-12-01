@@ -45,7 +45,10 @@ export function getLocaleBrowserArgs(): string[] {
 }
 
 export const JOIN_BROWSER_ARGS: readonly string[] = [
-  "--incognito",
+  // Each bot already gets its own ephemeral persistent-context directory.
+  // Incognito ignores the restored authenticated profile, silently signing the
+  // real meeting browser out even when independent session restoration passes.
+  // Guest profiles remain isolated: they are fresh and never restored from S3.
   "--no-sandbox",
   "--disable-setuid-sandbox",
   "--disable-features=IsolateOrigins,site-per-process",

@@ -1,0 +1,19 @@
+# Add after the base Compose file. Keep the secret file OUTSIDE the checkout.
+# Enable VEXA_BOT_AUTHENTICATED=true only after a Google login has been saved
+# and a fresh bot browser has successfully restored and validated that login.
+services:
+  meeting-api:
+    env_file:
+      - ${VEXA_BOT_SESSION_ENV_FILE:?Set VEXA_BOT_SESSION_ENV_FILE to the protected session configuration}
+    # Pass the protected file with Compose --env-file as well. The base file
+    # declares these keys explicitly, so env_file alone cannot override them.
+    environment:
+      BOT_AUTHENTICATED: ${VEXA_BOT_AUTHENTICATED:-false}
+      BOT_USERDATA_S3_PATH: ${BOT_USERDATA_S3_PATH:?Missing saved-session prefix}
+      BOT_S3_ENDPOINT: ${BOT_S3_ENDPOINT:?Missing private storage endpoint}
+      BOT_S3_BUCKET: ${BOT_S3_BUCKET:?Missing private session bucket}
+      BOT_S3_ACCESS_KEY: ${BOT_S3_ACCESS_KEY:?Missing scoped storage access key}
+      BOT_S3_SECRET_KEY: ${BOT_S3_SECRET_KEY:?Missing scoped storage secret}
+      RECORDING_ENABLED: "false"
+      TRANSCRIBE_ENABLED: "true"
+      DEFAULT_BOT_NAME: vexa@havenmediasolutions.com
